@@ -41,7 +41,7 @@ const MANIFEST_JSON = JSON.stringify({
 });
 
 const SW_JS = `
-const CACHE_NAME = "tiktok-dl-pwa-v5";
+const CACHE_NAME = "tiktok-dl-pwa-v6";
 self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
@@ -79,29 +79,7 @@ const HTML_PAGE = `<!DOCTYPE html>
       min-height: 100vh;
       background: #000000;
       color: #e5e5e5;
-      padding: 16px;
-    }
-
-    .top-bar {
-      max-width: 460px;
-      margin: 0 auto 12px auto;
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .logout-btn {
-      background: #0c0c0c;
-      color: #d4d4d4;
-      border: 1px solid #2b2b2b;
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    .logout-btn:hover {
-      border-color: #737373;
-      color: #ffffff;
+      padding: 20px 16px;
     }
 
     .container {
@@ -119,7 +97,7 @@ const HTML_PAGE = `<!DOCTYPE html>
     .card-header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-start;
       margin-bottom: 22px;
       gap: 10px;
     }
@@ -151,21 +129,6 @@ const HTML_PAGE = `<!DOCTYPE html>
       color: #e5e5e5;
       font-weight: 700;
       font-size: 15px;
-    }
-
-    .install-btn {
-      background: #e5e5e5;
-      color: #0a0a0a;
-      border: 1px solid #d4d4d4;
-      border-radius: 8px;
-      padding: 7px 12px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .install-btn:hover {
-      background: #cccccc;
     }
 
     .hero-icon-box {
@@ -244,8 +207,44 @@ const HTML_PAGE = `<!DOCTYPE html>
     }
 
     .primary-btn:disabled {
-      opacity: 0.6;
+      opacity: 0.65;
       cursor: not-allowed;
+    }
+
+    /* Progress bar & status */
+    .progress-box {
+      margin-top: 16px;
+      background: #060606;
+      border: 1px solid #222222;
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .progress-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #d4d4d4;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #171717;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid #262626;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #00f2ea 0%, #e5e5e5 55%, #ff2a5f 100%);
+      border-radius: 999px;
+      transition: width 0.28s ease;
     }
 
     .status-msg {
@@ -269,6 +268,47 @@ const HTML_PAGE = `<!DOCTYPE html>
       margin-bottom: 12px;
     }
 
+    /* Selection controls for photo gallery */
+    .selection-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      background: #070707;
+      border: 1px solid #222222;
+      border-radius: 10px;
+      padding: 9px 10px;
+      flex-wrap: wrap;
+    }
+
+    .select-info {
+      font-size: 12px;
+      color: #d4d4d4;
+      font-weight: 600;
+    }
+
+    .select-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-ctrl-btn {
+      background: #141414;
+      color: #e5e5e5;
+      border: 1px solid #343434;
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-ctrl-btn:hover {
+      background: #222222;
+      border-color: #737373;
+    }
+
     .photo-gallery {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -277,27 +317,54 @@ const HTML_PAGE = `<!DOCTYPE html>
     }
 
     .photo-item {
+      position: relative;
       background: #050505;
-      border: 1px solid #242424;
-      border-radius: 10px;
-      padding: 6px;
+      border: 1.5px solid #242424;
+      border-radius: 12px;
+      padding: 7px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
+      transition: border-color 0.2s ease, background 0.2s ease;
     }
 
-    .photo-item img {
+    .photo-item.selected {
+      border-color: #e5e5e5;
+      background: #0e0e0e;
+    }
+
+    .photo-img-wrap {
+      position: relative;
       width: 100%;
       height: 165px;
+      border-radius: 8px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .photo-img-wrap img {
+      width: 100%;
+      height: 100%;
       object-fit: cover;
-      border-radius: 7px;
+      display: block;
+    }
+
+    .photo-checkbox {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 20px;
+      height: 20px;
+      accent-color: #e5e5e5;
+      cursor: pointer;
+      z-index: 2;
     }
 
     .photo-dl-btn {
       width: 100%;
-      padding: 7px;
+      padding: 8px;
       border: 1px solid #d4d4d4;
-      border-radius: 7px;
+      border-radius: 8px;
       background: #e5e5e5;
       color: #0a0a0a;
       font-size: 12px;
@@ -309,11 +376,44 @@ const HTML_PAGE = `<!DOCTYPE html>
       background: #cccccc;
     }
 
+    /* Caption with Read more */
+    .caption-box {
+      background: #070707;
+      border: 1px solid #202020;
+      border-radius: 10px;
+      padding: 11px 12px;
+      margin-bottom: 14px;
+    }
+
     .caption {
       font-size: 13px;
-      color: #bdbdbd;
-      margin-bottom: 14px;
+      color: #cccccc;
+      line-height: 1.5;
       word-break: break-word;
+      white-space: pre-line;
+    }
+
+    .caption.clamped {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .read-more-btn {
+      margin-top: 6px;
+      background: none;
+      border: none;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: underline;
+      padding: 0;
+    }
+
+    .read-more-btn:hover {
+      color: #bdbdbd;
     }
 
     .action-buttons {
@@ -324,12 +424,16 @@ const HTML_PAGE = `<!DOCTYPE html>
 
     .dl-btn {
       width: 100%;
-      padding: 12px;
+      padding: 12px 14px;
       border: 1px solid #404040;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: 13.5px;
       font-weight: 700;
       cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
     }
 
     .btn-light {
@@ -365,10 +469,6 @@ const HTML_PAGE = `<!DOCTYPE html>
   </style>
 </head>
 <body>
-  <div class="top-bar">
-    <button id="logoutBtn" class="logout-btn" type="button">🔒 Logout</button>
-  </div>
-
   <main class="container">
     <div class="card">
       <div class="card-header">
@@ -378,7 +478,6 @@ const HTML_PAGE = `<!DOCTYPE html>
           </div>
           <span class="brand-title">TikTok DL</span>
         </div>
-        <button id="installBtn" class="install-btn" type="button">📲 Install App</button>
       </div>
 
       <div class="hero-icon-box">
@@ -403,12 +502,35 @@ const HTML_PAGE = `<!DOCTYPE html>
         <button id="submitBtn" class="primary-btn" type="submit">Download Now</button>
       </form>
 
+      <div id="progressBox" class="progress-box hidden">
+        <div class="progress-top">
+          <span id="progressLabel">Searching TikTok media...</span>
+          <span id="progressPercent">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
       <div id="statusMsg" class="status-msg hidden"></div>
 
       <div id="resultArea" class="result-area hidden">
+        <div id="selectionToolbar" class="selection-toolbar hidden">
+          <span id="selectInfo" class="select-info">0 selected</span>
+          <div class="select-actions">
+            <button id="selectAllBtn" class="mini-ctrl-btn" type="button">Select All</button>
+            <button id="clearSelectBtn" class="mini-ctrl-btn" type="button">Unselect All</button>
+          </div>
+        </div>
+
         <div id="photoGallery" class="photo-gallery hidden"></div>
         <img id="previewCover" class="preview-cover hidden" alt="Preview" />
-        <p id="mediaCaption" class="caption"></p>
+
+        <div id="captionBox" class="caption-box hidden">
+          <p id="mediaCaption" class="caption"></p>
+          <button id="readMoreBtn" class="read-more-btn hidden" type="button">Read more</button>
+        </div>
+
         <div id="actionButtons" class="action-buttons"></div>
       </div>
 
@@ -420,58 +542,30 @@ const HTML_PAGE = `<!DOCTYPE html>
     const form = document.getElementById("dlForm");
     const urlInput = document.getElementById("tiktokUrl");
     const submitBtn = document.getElementById("submitBtn");
+
+    const progressBox = document.getElementById("progressBox");
+    const progressLabel = document.getElementById("progressLabel");
+    const progressPercent = document.getElementById("progressPercent");
+    const progressFill = document.getElementById("progressFill");
+
     const statusMsg = document.getElementById("statusMsg");
     const resultArea = document.getElementById("resultArea");
+
+    const selectionToolbar = document.getElementById("selectionToolbar");
+    const selectInfo = document.getElementById("selectInfo");
+    const selectAllBtn = document.getElementById("selectAllBtn");
+    const clearSelectBtn = document.getElementById("clearSelectBtn");
+
     const photoGallery = document.getElementById("photoGallery");
     const previewCover = document.getElementById("previewCover");
+    const captionBox = document.getElementById("captionBox");
     const mediaCaption = document.getElementById("mediaCaption");
+    const readMoreBtn = document.getElementById("readMoreBtn");
     const actionButtons = document.getElementById("actionButtons");
-    const installBtn = document.getElementById("installBtn");
-    const logoutBtn = document.getElementById("logoutBtn");
 
-    let deferredPrompt = null;
-
-    function isStandaloneApp() {
-      return (
-        window.matchMedia("(display-mode: standalone)").matches ||
-        window.navigator.standalone === true
-      );
-    }
-
-    if (isStandaloneApp()) {
-      installBtn.textContent = "✓ Installed";
-    }
-
-    window.addEventListener("beforeinstallprompt", (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      installBtn.textContent = "📲 Install App";
-    });
-
-    installBtn.addEventListener("click", async () => {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        const choice = await deferredPrompt.userChoice;
-        deferredPrompt = null;
-        if (choice && choice.outcome === "accepted") {
-          installBtn.textContent = "✓ Installed";
-          statusMsg.classList.remove("hidden");
-          statusMsg.textContent = "App installed to your device.";
-        }
-        return;
-      }
-
-      statusMsg.classList.remove("hidden");
-      statusMsg.textContent =
-        "Tap browser menu (⋮) and choose 'Install app' or 'Add to Home screen'.";
-    });
-
-    window.addEventListener("appinstalled", () => {
-      deferredPrompt = null;
-      installBtn.textContent = "✓ Installed";
-      statusMsg.classList.remove("hidden");
-      statusMsg.textContent = "TikTok DL is installed.";
-    });
+    let progressTimer = null;
+    let currentPhotoUrls = [];
+    let selectedPhotoIndexes = new Set();
 
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
@@ -479,11 +573,58 @@ const HTML_PAGE = `<!DOCTYPE html>
       });
     }
 
-    logoutBtn.addEventListener("click", () => {
-      urlInput.value = "";
-      resultArea.classList.add("hidden");
-      statusMsg.classList.add("hidden");
-    });
+    function setProgress(percent, label) {
+      const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
+      progressBox.classList.remove("hidden");
+      progressFill.style.width = safePercent + "%";
+      progressPercent.textContent = safePercent + "%";
+      if (label) progressLabel.textContent = label;
+    }
+
+    function startProgressSimulation() {
+      stopProgressSimulation();
+      let current = 12;
+      const stages = [
+        { pct: 25, text: "Expanding TikTok link..." },
+        { pct: 52, text: "Finding video & photo sources..." },
+        { pct: 78, text: "Extracting HD & audio streams..." },
+        { pct: 90, text: "Preparing download options..." }
+      ];
+      let stageIndex = 0;
+
+      setProgress(current, stages[0].text);
+
+      progressTimer = setInterval(() => {
+        if (current < 92) {
+          current += Math.floor(Math.random() * 7) + 4;
+          if (current > 92) current = 92;
+
+          if (stageIndex < stages.length && current >= stages[stageIndex].pct) {
+            setProgress(current, stages[stageIndex].text);
+            stageIndex++;
+          } else {
+            setProgress(current);
+          }
+        }
+      }, 320);
+    }
+
+    function stopProgressSimulation(complete = false) {
+      if (progressTimer) {
+        clearInterval(progressTimer);
+        progressTimer = null;
+      }
+      if (complete) {
+        setProgress(100, "Media ready!");
+        setTimeout(() => {
+          progressBox.classList.add("hidden");
+          progressFill.style.width = "0%";
+        }, 450);
+      } else {
+        progressBox.classList.add("hidden");
+        progressFill.style.width = "0%";
+      }
+    }
 
     function triggerDownload(fileUrl, filename) {
       const dlUrl =
@@ -499,51 +640,178 @@ const HTML_PAGE = `<!DOCTYPE html>
       a.remove();
     }
 
-    function addActionButton(label, styleClass, onClick) {
+    function addActionButton(label, styleClass, onClick, id = "") {
       const btn = document.createElement("button");
+      if (id) btn.id = id;
       btn.type = "button";
       btn.className = "dl-btn " + styleClass;
       btn.textContent = label;
       btn.addEventListener("click", onClick);
       actionButtons.appendChild(btn);
+      return btn;
+    }
+
+    function updateSelectionUI() {
+      const total = currentPhotoUrls.length;
+      const count = selectedPhotoIndexes.size;
+      selectInfo.textContent = count + " / " + total + " selected";
+
+      const selectedBtn = document.getElementById("downloadSelectedBtn");
+      if (selectedBtn) {
+        selectedBtn.textContent =
+          count > 0
+            ? "Download Selected Photos (" + count + ")"
+            : "Download Selected Photos (0)";
+      }
+    }
+
+    function syncCheckboxesWithSelection() {
+      const items = photoGallery.querySelectorAll(".photo-item");
+      items.forEach((item, idx) => {
+        const cb = item.querySelector(".photo-checkbox");
+        const isSelected = selectedPhotoIndexes.has(idx);
+        if (cb) cb.checked = isSelected;
+        item.classList.toggle("selected", isSelected);
+      });
+      updateSelectionUI();
+    }
+
+    selectAllBtn.addEventListener("click", () => {
+      selectedPhotoIndexes = new Set(currentPhotoUrls.map((_, i) => i));
+      syncCheckboxesWithSelection();
+    });
+
+    clearSelectBtn.addEventListener("click", () => {
+      selectedPhotoIndexes.clear();
+      syncCheckboxesWithSelection();
+    });
+
+    function setupCaption(text) {
+      const cleanText = (text || "TikTok Media").trim();
+      captionBox.classList.remove("hidden");
+      mediaCaption.textContent = cleanText;
+      mediaCaption.classList.remove("clamped");
+      readMoreBtn.classList.add("hidden");
+
+      const isLong = cleanText.length > 130 || cleanText.split("\n").length > 3;
+      if (isLong) {
+        mediaCaption.classList.add("clamped");
+        readMoreBtn.textContent = "Read more";
+        readMoreBtn.classList.remove("hidden");
+        readMoreBtn.onclick = () => {
+          const isClamped = mediaCaption.classList.contains("clamped");
+          if (isClamped) {
+            mediaCaption.classList.remove("clamped");
+            readMoreBtn.textContent = "Show less";
+          } else {
+            mediaCaption.classList.add("clamped");
+            readMoreBtn.textContent = "Read more";
+          }
+        };
+      }
+    }
+
+    function downloadListSequentially(indexes, prefix = "tiktok-photo") {
+      indexes.forEach((idx, order) => {
+        const imgUrl = currentPhotoUrls[idx];
+        if (!imgUrl) return;
+        setTimeout(() => {
+          triggerDownload(imgUrl, prefix + "-" + (idx + 1) + ".jpg");
+        }, order * 450);
+      });
     }
 
     function renderResult(data) {
       statusMsg.classList.add("hidden");
       resultArea.classList.remove("hidden");
-      mediaCaption.textContent = data.title || "TikTok Media";
+      setupCaption(data.title || "TikTok Media");
+
+      currentPhotoUrls = [];
+      selectedPhotoIndexes = new Set();
 
       if (data.type === "photo" && Array.isArray(data.images) && data.images.length > 0) {
+        currentPhotoUrls = data.images;
+        // Select all by default so user can either download all or uncheck/pick specific ones
+        selectedPhotoIndexes = new Set(currentPhotoUrls.map((_, i) => i));
+
+        selectionToolbar.classList.remove("hidden");
         photoGallery.classList.remove("hidden");
 
         data.images.forEach((imgUrl, index) => {
           const item = document.createElement("div");
-          item.className = "photo-item";
+          item.className = "photo-item selected";
+
+          const imgWrap = document.createElement("div");
+          imgWrap.className = "photo-img-wrap";
+
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.className = "photo-checkbox";
+          checkbox.checked = true;
+          checkbox.title = "Select photo " + (index + 1);
 
           const img = document.createElement("img");
           img.src = imgUrl;
           img.alt = "TikTok Photo " + (index + 1);
 
+          const toggleItem = (e) => {
+            if (e && e.target !== checkbox) {
+              checkbox.checked = !checkbox.checked;
+            }
+            if (checkbox.checked) {
+              selectedPhotoIndexes.add(index);
+              item.classList.add("selected");
+            } else {
+              selectedPhotoIndexes.delete(index);
+              item.classList.remove("selected");
+            }
+            updateSelectionUI();
+          };
+
+          checkbox.addEventListener("change", toggleItem);
+          imgWrap.addEventListener("click", toggleItem);
+
           const dlBtn = document.createElement("button");
           dlBtn.type = "button";
           dlBtn.className = "photo-dl-btn";
           dlBtn.textContent = "Download Photo " + (index + 1);
-          dlBtn.addEventListener("click", () => {
+          dlBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
             triggerDownload(imgUrl, "tiktok-photo-" + (index + 1) + ".jpg");
           });
 
-          item.appendChild(img);
+          imgWrap.appendChild(checkbox);
+          imgWrap.appendChild(img);
+          item.appendChild(imgWrap);
           item.appendChild(dlBtn);
           photoGallery.appendChild(item);
         });
 
-        addActionButton("Download All Photos (" + data.images.length + ")", "btn-light", () => {
-          data.images.forEach((imgUrl, idx) => {
-            setTimeout(() => {
-              triggerDownload(imgUrl, "tiktok-photo-" + (idx + 1) + ".jpg");
-            }, idx * 450);
-          });
-        });
+        updateSelectionUI();
+
+        addActionButton(
+          "Download Selected Photos (" + selectedPhotoIndexes.size + ")",
+          "btn-light",
+          () => {
+            const chosen = Array.from(selectedPhotoIndexes).sort((a, b) => a - b);
+            if (chosen.length === 0) {
+              statusMsg.classList.remove("hidden");
+              statusMsg.textContent = "Please select at least one photo to download.";
+              return;
+            }
+            downloadListSequentially(chosen, "tiktok-selected-photo");
+          },
+          "downloadSelectedBtn"
+        );
+
+        addActionButton(
+          "Download All Photos (" + data.images.length + ")",
+          "btn-dark",
+          () => {
+            const allIndexes = data.images.map((_, i) => i);
+            downloadListSequentially(allIndexes, "tiktok-photo");
+          }
+        );
       } else if (data.cover) {
         previewCover.src = data.cover;
         previewCover.classList.remove("hidden");
@@ -598,14 +866,18 @@ const HTML_PAGE = `<!DOCTYPE html>
       if (!url) return;
 
       submitBtn.disabled = true;
+      submitBtn.textContent = "Searching...";
+
       resultArea.classList.add("hidden");
+      selectionToolbar.classList.add("hidden");
+      captionBox.classList.add("hidden");
       photoGallery.innerHTML = "";
       actionButtons.innerHTML = "";
       photoGallery.classList.add("hidden");
       previewCover.classList.add("hidden");
+      statusMsg.classList.add("hidden");
 
-      statusMsg.textContent = "Processing link... Please wait...";
-      statusMsg.classList.remove("hidden");
+      startProgressSimulation();
 
       try {
         const res = await fetch("/api/fetch", {
@@ -623,6 +895,7 @@ const HTML_PAGE = `<!DOCTYPE html>
         }
 
         if (res.ok && data && data.success) {
+          stopProgressSimulation(true);
           renderResult(data);
           return;
         }
@@ -632,16 +905,19 @@ const HTML_PAGE = `<!DOCTYPE html>
         );
         const directJson = await directRes.json();
         if (directJson && directJson.code === 0 && directJson.data) {
+          stopProgressSimulation(true);
           renderResult(mapTikWMData(directJson.data));
           return;
         }
 
         throw new Error((data && data.error) || "Unable to fetch media from this link.");
       } catch (err) {
+        stopProgressSimulation(false);
         statusMsg.textContent = err.message || "Something went wrong.";
         statusMsg.classList.remove("hidden");
       } finally {
         submitBtn.disabled = false;
+        submitBtn.textContent = "Download Now";
       }
     });
   </script>
