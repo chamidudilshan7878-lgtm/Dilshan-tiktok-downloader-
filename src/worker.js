@@ -1,4 +1,4 @@
-// Embeds your uploaded PNG icon directly inside a data URI so no external file upload is needed
+// Embeds your SVG icon directly inside a data URI so no external file upload is needed
 const ICON_DATA_URI =
   "data:image/svg+xml;utf8," +
   encodeURIComponent(
@@ -40,19 +40,21 @@ const MANIFEST_JSON = JSON.stringify({
   ]
 });
 
-const SW_JS = `
-const CACHE_NAME = "tiktok-dl-pwa-v7";
-self.addEventListener("install", (event) => {
-  self.skipWaiting();
-});
-self.addEventListener("activate", (event) => {
-  event.waitUntil(clients.claim());
-});
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
-});
-`;
+const SW_JS = [
+  'const CACHE_NAME = "tiktok-dl-pwa-v9";',
+  'self.addEventListener("install", function(event) { self.skipWaiting(); });',
+  'self.addEventListener("activate", function(event) {',
+  '  event.waitUntil(',
+  '    caches.keys().then(function(keys) {',
+  '      return Promise.all(keys.filter(function(k) { return k !== CACHE_NAME; }).map(function(k) { return caches.delete(k); }));',
+  '    }).then(function() { return self.clients.claim(); })',
+  '  );',
+  '});',
+  'self.addEventListener("fetch", function(event) {',
+  '  if (event.request.method !== "GET") return;',
+  '  event.respondWith(fetch(event.request).catch(function() { return caches.match(event.request); }));',
+  '});'
+].join("\n");
 
 const HTML_PAGE = `<!DOCTYPE html>
 <html lang="en">
@@ -211,7 +213,6 @@ const HTML_PAGE = `<!DOCTYPE html>
       display: grid;
       place-items: center;
       cursor: pointer;
-      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
 
     .clear-input-btn:hover {
@@ -241,7 +242,6 @@ const HTML_PAGE = `<!DOCTYPE html>
       cursor: not-allowed;
     }
 
-    /* Progress bar & status */
     .progress-box {
       margin-top: 16px;
       background: #060606;
@@ -298,7 +298,6 @@ const HTML_PAGE = `<!DOCTYPE html>
       margin-bottom: 12px;
     }
 
-    /* Selection controls for photo gallery */
     .selection-toolbar {
       display: flex;
       align-items: center;
@@ -406,7 +405,6 @@ const HTML_PAGE = `<!DOCTYPE html>
       background: #cccccc;
     }
 
-    /* Caption with Read more */
     .caption-box {
       background: #070707;
       border: 1px solid #202020;
@@ -526,14 +524,13 @@ const HTML_PAGE = `<!DOCTYPE html>
         Download TikTok Photos, Videos in 1080p, 720p &amp; MP3 Without Watermark
       </p>
 
-      <form id="dlForm" class="form-box">
+      <form id="dlForm" class="form-box" action="javascript:void(0);" onsubmit="return false;">
         <div class="input-wrap">
           <input
             id="tiktokUrl"
             type="text"
             placeholder="Paste TikTok Link Here..."
             autocomplete="off"
-            required
           />
           <button
             id="clearUrlBtn"
@@ -543,7 +540,7 @@ const HTML_PAGE = `<!DOCTYPE html>
             title="Clear link"
           >&times;</button>
         </div>
-        <button id="submitBtn" class="primary-btn" type="submit">Download Now</button>
+        <button id="submitBtn" class="primary-btn" type="button">Download Now</button>
       </form>
 
       <div id="progressBox" class="progress-box hidden">
@@ -583,458 +580,510 @@ const HTML_PAGE = `<!DOCTYPE html>
   </main>
 
   <script>
-    const form = document.getElementById("dlForm");
-    const urlInput = document.getElementById("tiktokUrl");
-    const clearUrlBtn = document.getElementById("clearUrlBtn");
-    const submitBtn = document.getElementById("submitBtn");
+    (function () {
+      var form = document.getElementById("dlForm");
+      var urlInput = document.getElementById("tiktokUrl");
+      var clearUrlBtn = document.getElementById("clearUrlBtn");
+      var submitBtn = document.getElementById("submitBtn");
 
-    const progressBox = document.getElementById("progressBox");
-    const progressLabel = document.getElementById("progressLabel");
-    const progressPercent = document.getElementById("progressPercent");
-    const progressFill = document.getElementById("progressFill");
+      var progressBox = document.getElementById("progressBox");
+      var progressLabel = document.getElementById("progressLabel");
+      var progressPercent = document.getElementById("progressPercent");
+      var progressFill = document.getElementById("progressFill");
 
-    const statusMsg = document.getElementById("statusMsg");
-    const resultArea = document.getElementById("resultArea");
+      var statusMsg = document.getElementById("statusMsg");
+      var resultArea = document.getElementById("resultArea");
 
-    const selectionToolbar = document.getElementById("selectionToolbar");
-    const selectInfo = document.getElementById("selectInfo");
-    const selectAllBtn = document.getElementById("selectAllBtn");
-    const clearSelectBtn = document.getElementById("clearSelectBtn");
+      var selectionToolbar = document.getElementById("selectionToolbar");
+      var selectInfo = document.getElementById("selectInfo");
+      var selectAllBtn = document.getElementById("selectAllBtn");
+      var clearSelectBtn = document.getElementById("clearSelectBtn");
 
-    const photoGallery = document.getElementById("photoGallery");
-    const previewCover = document.getElementById("previewCover");
-    const captionBox = document.getElementById("captionBox");
-    const mediaCaption = document.getElementById("mediaCaption");
-    const readMoreBtn = document.getElementById("readMoreBtn");
-    const actionButtons = document.getElementById("actionButtons");
+      var photoGallery = document.getElementById("photoGallery");
+      var previewCover = document.getElementById("previewCover");
+      var captionBox = document.getElementById("captionBox");
+      var mediaCaption = document.getElementById("mediaCaption");
+      var readMoreBtn = document.getElementById("readMoreBtn");
+      var actionButtons = document.getElementById("actionButtons");
 
-    let progressTimer = null;
-    let currentPhotoUrls = [];
-    let selectedPhotoIndexes = new Set();
+      var progressTimer = null;
+      var currentPhotoUrls = [];
+      var selectedPhotoIndexes = {};
 
-    if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/sw.js").catch(() => {});
-      });
-    }
-
-    function updateClearBtnVisibility() {
-      if (urlInput.value.trim().length > 0) {
-        clearUrlBtn.classList.remove("hidden");
-      } else {
-        clearUrlBtn.classList.add("hidden");
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("/sw.js?v=9").catch(function () {});
+        });
       }
-    }
 
-    urlInput.addEventListener("input", updateClearBtnVisibility);
-
-    clearUrlBtn.addEventListener("click", () => {
-      urlInput.value = "";
-      updateClearBtnVisibility();
-      urlInput.focus();
-    });
-
-    function setProgress(percent, label) {
-      const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
-      progressBox.classList.remove("hidden");
-      progressFill.style.width = safePercent + "%";
-      progressPercent.textContent = safePercent + "%";
-      if (label) progressLabel.textContent = label;
-    }
-
-    function startProgressSimulation() {
-      stopProgressSimulation();
-      let current = 12;
-      const stages = [
-        { pct: 25, text: "Expanding TikTok link..." },
-        { pct: 52, text: "Finding video & photo sources..." },
-        { pct: 78, text: "Extracting HD & audio streams..." },
-        { pct: 90, text: "Preparing download options..." }
-      ];
-      let stageIndex = 0;
-
-      setProgress(current, stages[0].text);
-
-      progressTimer = setInterval(() => {
-        if (current < 92) {
-          current += Math.floor(Math.random() * 7) + 4;
-          if (current > 92) current = 92;
-
-          if (stageIndex < stages.length && current >= stages[stageIndex].pct) {
-            setProgress(current, stages[stageIndex].text);
-            stageIndex++;
-          } else {
-            setProgress(current);
-          }
+      function getSelectedCount() {
+        var c = 0;
+        for (var k in selectedPhotoIndexes) {
+          if (selectedPhotoIndexes[k]) c++;
         }
-      }, 320);
-    }
-
-    function stopProgressSimulation(complete = false) {
-      if (progressTimer) {
-        clearInterval(progressTimer);
-        progressTimer = null;
+        return c;
       }
-      if (complete) {
-        setProgress(100, "Media ready!");
-        setTimeout(() => {
+
+      function getSortedSelectedIndexes() {
+        var arr = [];
+        for (var k in selectedPhotoIndexes) {
+          if (selectedPhotoIndexes[k]) arr.push(Number(k));
+        }
+        arr.sort(function (a, b) { return a - b; });
+        return arr;
+      }
+
+      function updateClearBtnVisibility() {
+        if (urlInput.value.trim().length > 0) {
+          clearUrlBtn.classList.remove("hidden");
+        } else {
+          clearUrlBtn.classList.add("hidden");
+        }
+      }
+
+      urlInput.addEventListener("input", updateClearBtnVisibility);
+
+      clearUrlBtn.addEventListener("click", function () {
+        urlInput.value = "";
+        updateClearBtnVisibility();
+        urlInput.focus();
+      });
+
+      function setProgress(percent, label) {
+        var safePercent = Math.max(0, Math.min(100, Math.round(percent)));
+        progressBox.classList.remove("hidden");
+        progressFill.style.width = safePercent + "%";
+        progressPercent.textContent = safePercent + "%";
+        if (label) progressLabel.textContent = label;
+      }
+
+      function startProgressSimulation() {
+        stopProgressSimulation(false);
+        var current = 12;
+        var stages = [
+          { pct: 25, text: "Expanding TikTok link..." },
+          { pct: 52, text: "Finding video & photo sources..." },
+          { pct: 78, text: "Extracting HD & audio streams..." },
+          { pct: 90, text: "Preparing download options..." }
+        ];
+        var stageIndex = 0;
+
+        setProgress(current, stages[0].text);
+
+        progressTimer = setInterval(function () {
+          if (current < 92) {
+            current += Math.floor(Math.random() * 7) + 4;
+            if (current > 92) current = 92;
+
+            if (stageIndex < stages.length && current >= stages[stageIndex].pct) {
+              setProgress(current, stages[stageIndex].text);
+              stageIndex++;
+            } else {
+              setProgress(current);
+            }
+          }
+        }, 320);
+      }
+
+      function stopProgressSimulation(complete) {
+        if (progressTimer) {
+          clearInterval(progressTimer);
+          progressTimer = null;
+        }
+        if (complete) {
+          setProgress(100, "Media ready!");
+          setTimeout(function () {
+            progressBox.classList.add("hidden");
+            progressFill.style.width = "0%";
+          }, 450);
+        } else {
           progressBox.classList.add("hidden");
           progressFill.style.width = "0%";
-        }, 450);
-      } else {
-        progressBox.classList.add("hidden");
-        progressFill.style.width = "0%";
+        }
       }
-    }
 
-    async function triggerDownload(fileUrl, filename, btnEl = null) {
-      if (!fileUrl) return;
-      const originalText = btnEl ? btnEl.textContent : "";
+      function triggerDownload(fileUrl, filename, btnEl) {
+        if (!fileUrl) return Promise.resolve();
+        var originalText = btnEl ? btnEl.textContent : "";
 
-      try {
         if (btnEl) {
           btnEl.disabled = true;
           btnEl.textContent = "Downloading " + filename + "...";
         }
         setProgress(35, "Downloading " + filename + "...");
 
-        const dlUrl =
+        var dlUrl =
           "/api/download?fileUrl=" +
           encodeURIComponent(fileUrl) +
           "&filename=" +
           encodeURIComponent(filename);
 
-        const res = await fetch(dlUrl);
-        if (!res.ok) {
-          throw new Error("Server download failed");
-        }
+        return fetch(dlUrl)
+          .then(function (res) {
+            if (!res.ok) throw new Error("Server download failed");
+            setProgress(75, "Saving file to device...");
+            return res.blob();
+          })
+          .then(function (blob) {
+            var blobUrl = URL.createObjectURL(blob);
+            var a = document.createElement("a");
+            a.href = blobUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
 
-        setProgress(75, "Saving file to device...");
-        const blob = await res.blob();
-        const blobUrl = URL.createObjectURL(blob);
+            setTimeout(function () {
+              URL.revokeObjectURL(blobUrl);
+            }, 2500);
 
-        const a = document.createElement("a");
-        a.href = blobUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+            stopProgressSimulation(true);
+            statusMsg.classList.remove("hidden");
+            statusMsg.textContent = "Downloaded: " + filename;
+          })
+          .catch(function () {
+            stopProgressSimulation(false);
+            var a = document.createElement("a");
+            a.href = dlUrl;
+            a.download = filename;
+            a.target = "_blank";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          })
+          .finally(function () {
+            if (btnEl) {
+              btnEl.disabled = false;
+              btnEl.textContent = originalText;
+            }
+          });
+      }
 
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
-        stopProgressSimulation(true);
+      function addActionButton(label, styleClass, onClick, id) {
+        var btn = document.createElement("button");
+        if (id) btn.id = id;
+        btn.type = "button";
+        btn.className = "dl-btn " + styleClass;
+        btn.textContent = label;
+        btn.addEventListener("click", function () {
+          onClick(btn);
+        });
+        actionButtons.appendChild(btn);
+        return btn;
+      }
 
-        statusMsg.classList.remove("hidden");
-        statusMsg.textContent = "Downloaded: " + filename;
-      } catch (_) {
-        // Fallback direct anchor if blob fetch is blocked
-        stopProgressSimulation(false);
-        const dlUrl =
-          "/api/download?fileUrl=" +
-          encodeURIComponent(fileUrl) +
-          "&filename=" +
-          encodeURIComponent(filename);
-        const a = document.createElement("a");
-        a.href = dlUrl;
-        a.download = filename;
-        a.target = "_blank";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } finally {
-        if (btnEl) {
-          btnEl.disabled = false;
-          btnEl.textContent = originalText;
+      function updateSelectionUI() {
+        var total = currentPhotoUrls.length;
+        var count = getSelectedCount();
+        selectInfo.textContent = count + " / " + total + " selected";
+
+        var selectedBtn = document.getElementById("downloadSelectedBtn");
+        if (selectedBtn) {
+          selectedBtn.textContent = "Download Selected Photos (" + count + ")";
         }
       }
-    }
 
-    function addActionButton(label, styleClass, onClick, id = "") {
-      const btn = document.createElement("button");
-      if (id) btn.id = id;
-      btn.type = "button";
-      btn.className = "dl-btn " + styleClass;
-      btn.textContent = label;
-      btn.addEventListener("click", () => onClick(btn));
-      actionButtons.appendChild(btn);
-      return btn;
-    }
-
-    function updateSelectionUI() {
-      const total = currentPhotoUrls.length;
-      const count = selectedPhotoIndexes.size;
-      selectInfo.textContent = count + " / " + total + " selected";
-
-      const selectedBtn = document.getElementById("downloadSelectedBtn");
-      if (selectedBtn) {
-        selectedBtn.textContent =
-          count > 0
-            ? "Download Selected Photos (" + count + ")"
-            : "Download Selected Photos (0)";
+      function syncCheckboxesWithSelection() {
+        var items = photoGallery.querySelectorAll(".photo-item");
+        items.forEach(function (item, idx) {
+          var cb = item.querySelector(".photo-checkbox");
+          var isSelected = !!selectedPhotoIndexes[idx];
+          if (cb) cb.checked = isSelected;
+          if (isSelected) item.classList.add("selected");
+          else item.classList.remove("selected");
+        });
+        updateSelectionUI();
       }
-    }
 
-    function syncCheckboxesWithSelection() {
-      const items = photoGallery.querySelectorAll(".photo-item");
-      items.forEach((item, idx) => {
-        const cb = item.querySelector(".photo-checkbox");
-        const isSelected = selectedPhotoIndexes.has(idx);
-        if (cb) cb.checked = isSelected;
-        item.classList.toggle("selected", isSelected);
+      selectAllBtn.addEventListener("click", function () {
+        selectedPhotoIndexes = {};
+        for (var i = 0; i < currentPhotoUrls.length; i++) {
+          selectedPhotoIndexes[i] = true;
+        }
+        syncCheckboxesWithSelection();
       });
-      updateSelectionUI();
-    }
 
-    selectAllBtn.addEventListener("click", () => {
-      selectedPhotoIndexes = new Set(currentPhotoUrls.map((_, i) => i));
-      syncCheckboxesWithSelection();
-    });
+      clearSelectBtn.addEventListener("click", function () {
+        selectedPhotoIndexes = {};
+        syncCheckboxesWithSelection();
+      });
 
-    clearSelectBtn.addEventListener("click", () => {
-      selectedPhotoIndexes.clear();
-      syncCheckboxesWithSelection();
-    });
+      function setupCaption(text) {
+        var cleanText = (text || "TikTok Media").trim();
+        captionBox.classList.remove("hidden");
+        mediaCaption.textContent = cleanText;
+        mediaCaption.classList.remove("clamped");
+        readMoreBtn.classList.add("hidden");
 
-    function setupCaption(text) {
-      const cleanText = (text || "TikTok Media").trim();
-      captionBox.classList.remove("hidden");
-      mediaCaption.textContent = cleanText;
-      mediaCaption.classList.remove("clamped");
-      readMoreBtn.classList.add("hidden");
+        var isLong = cleanText.length > 130 || cleanText.split("\n").length > 3;
+        if (isLong) {
+          mediaCaption.classList.add("clamped");
+          readMoreBtn.textContent = "Read more";
+          readMoreBtn.classList.remove("hidden");
+          readMoreBtn.onclick = function () {
+            var isClamped = mediaCaption.classList.contains("clamped");
+            if (isClamped) {
+              mediaCaption.classList.remove("clamped");
+              readMoreBtn.textContent = "Show less";
+            } else {
+              mediaCaption.classList.add("clamped");
+              readMoreBtn.textContent = "Read more";
+            }
+          };
+        }
+      }
 
-      const isLong = cleanText.length > 130 || cleanText.split("\n").length > 3;
-      if (isLong) {
-        mediaCaption.classList.add("clamped");
-        readMoreBtn.textContent = "Read more";
-        readMoreBtn.classList.remove("hidden");
-        readMoreBtn.onclick = () => {
-          const isClamped = mediaCaption.classList.contains("clamped");
-          if (isClamped) {
-            mediaCaption.classList.remove("clamped");
-            readMoreBtn.textContent = "Show less";
-          } else {
-            mediaCaption.classList.add("clamped");
-            readMoreBtn.textContent = "Read more";
+      function downloadListSequentially(indexes, prefix) {
+        var chain = Promise.resolve();
+        indexes.forEach(function (idx) {
+          chain = chain.then(function () {
+            var imgUrl = currentPhotoUrls[idx];
+            if (!imgUrl) return Promise.resolve();
+            return triggerDownload(imgUrl, prefix + "-" + (idx + 1) + ".jpg", null).then(function () {
+              return new Promise(function (resolve) { setTimeout(resolve, 350); });
+            });
+          });
+        });
+        return chain;
+      }
+
+      function renderResult(data) {
+        statusMsg.classList.add("hidden");
+        resultArea.classList.remove("hidden");
+        setupCaption(data.title || "TikTok Media");
+
+        currentPhotoUrls = [];
+        selectedPhotoIndexes = {};
+
+        if (data.type === "photo" && Array.isArray(data.images) && data.images.length > 0) {
+          currentPhotoUrls = data.images;
+          for (var i = 0; i < currentPhotoUrls.length; i++) {
+            selectedPhotoIndexes[i] = true;
+          }
+
+          selectionToolbar.classList.remove("hidden");
+          photoGallery.classList.remove("hidden");
+
+          data.images.forEach(function (imgUrl, index) {
+            var item = document.createElement("div");
+            item.className = "photo-item selected";
+
+            var imgWrap = document.createElement("div");
+            imgWrap.className = "photo-img-wrap";
+
+            var checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.className = "photo-checkbox";
+            checkbox.checked = true;
+            checkbox.title = "Select photo " + (index + 1);
+
+            var img = document.createElement("img");
+            img.src = imgUrl;
+            img.alt = "TikTok Photo " + (index + 1);
+
+            var toggleItem = function (e) {
+              if (e && e.target !== checkbox) {
+                checkbox.checked = !checkbox.checked;
+              }
+              selectedPhotoIndexes[index] = checkbox.checked;
+              if (checkbox.checked) item.classList.add("selected");
+              else item.classList.remove("selected");
+              updateSelectionUI();
+            };
+
+            checkbox.addEventListener("change", toggleItem);
+            imgWrap.addEventListener("click", toggleItem);
+
+            var dlBtn = document.createElement("button");
+            dlBtn.type = "button";
+            dlBtn.className = "photo-dl-btn";
+            dlBtn.textContent = "Download Photo " + (index + 1);
+            dlBtn.addEventListener("click", function (e) {
+              e.stopPropagation();
+              triggerDownload(imgUrl, "tiktok-photo-" + (index + 1) + ".jpg", dlBtn);
+            });
+
+            imgWrap.appendChild(checkbox);
+            imgWrap.appendChild(img);
+            item.appendChild(imgWrap);
+            item.appendChild(dlBtn);
+            photoGallery.appendChild(item);
+          });
+
+          updateSelectionUI();
+
+          addActionButton(
+            "Download Selected Photos (" + getSelectedCount() + ")",
+            "btn-light",
+            function (btn) {
+              var chosen = getSortedSelectedIndexes();
+              if (chosen.length === 0) {
+                statusMsg.classList.remove("hidden");
+                statusMsg.textContent = "Please select at least one photo to download.";
+                return;
+              }
+              btn.disabled = true;
+              downloadListSequentially(chosen, "tiktok-selected-photo").finally(function () {
+                btn.disabled = false;
+              });
+            },
+            "downloadSelectedBtn"
+          );
+
+          addActionButton(
+            "Download All Photos (" + data.images.length + ")",
+            "btn-dark",
+            function (btn) {
+              btn.disabled = true;
+              var allIndexes = data.images.map(function (_, idx) { return idx; });
+              downloadListSequentially(allIndexes, "tiktok-photo").finally(function () {
+                btn.disabled = false;
+              });
+            }
+          );
+        } else if (data.cover) {
+          previewCover.src = data.cover;
+          previewCover.classList.remove("hidden");
+        }
+
+        if (data.downloads && data.downloads.hdVideo) {
+          addActionButton("Download 1080p Full HD (No Watermark)", "btn-light", function (btn) {
+            triggerDownload(data.downloads.hdVideo, "tiktok-1080p-no-watermark.mp4", btn);
+          });
+        }
+
+        if (data.downloads && data.downloads.sdVideo) {
+          addActionButton("Download 720p HD (No Watermark)", "btn-dark", function (btn) {
+            triggerDownload(data.downloads.sdVideo, "tiktok-720p-no-watermark.mp4", btn);
+          });
+        }
+
+        if (data.downloads && data.downloads.watermarkVideo) {
+          addActionButton("Download Watermark Video", "btn-dark", function (btn) {
+            triggerDownload(data.downloads.watermarkVideo, "tiktok-watermark.mp4", btn);
+          });
+        }
+
+        if (data.downloads && data.downloads.audio) {
+          addActionButton("Download Audio (MP3)", "btn-dark", function (btn) {
+            triggerDownload(data.downloads.audio, "tiktok-audio.mp3", btn);
+          });
+        }
+      }
+
+      function mapTikWMData(d) {
+        var images = Array.isArray(d.images) ? d.images.filter(Boolean) : [];
+        var isPhotoPost = images.length > 0;
+        return {
+          success: true,
+          type: isPhotoPost ? "photo" : "video",
+          title: d.title || "TikTok Media",
+          cover: d.cover || (isPhotoPost ? images[0] : ""),
+          images: images,
+          downloads: {
+            hdVideo: d.hdplay || d.play || null,
+            sdVideo: d.play || null,
+            watermarkVideo: d.wmplay || null,
+            audio: d.music || null
           }
         };
       }
-    }
 
-    async function downloadListSequentially(indexes, prefix = "tiktok-photo") {
-      for (let order = 0; order < indexes.length; order++) {
-        const idx = indexes[order];
-        const imgUrl = currentPhotoUrls[idx];
-        if (!imgUrl) continue;
-        await triggerDownload(imgUrl, prefix + "-" + (idx + 1) + ".jpg");
-        await new Promise((r) => setTimeout(r, 350));
-      }
-    }
+      function handleFetchStart() {
+        var rawVal = urlInput.value || "";
+        var url = rawVal.trim();
 
-    function renderResult(data) {
-      statusMsg.classList.add("hidden");
-      resultArea.classList.remove("hidden");
-      setupCaption(data.title || "TikTok Media");
-
-      currentPhotoUrls = [];
-      selectedPhotoIndexes = new Set();
-
-      if (data.type === "photo" && Array.isArray(data.images) && data.images.length > 0) {
-        currentPhotoUrls = data.images;
-        selectedPhotoIndexes = new Set(currentPhotoUrls.map((_, i) => i));
-
-        selectionToolbar.classList.remove("hidden");
-        photoGallery.classList.remove("hidden");
-
-        data.images.forEach((imgUrl, index) => {
-          const item = document.createElement("div");
-          item.className = "photo-item selected";
-
-          const imgWrap = document.createElement("div");
-          imgWrap.className = "photo-img-wrap";
-
-          const checkbox = document.createElement("input");
-          checkbox.type = "checkbox";
-          checkbox.className = "photo-checkbox";
-          checkbox.checked = true;
-          checkbox.title = "Select photo " + (index + 1);
-
-          const img = document.createElement("img");
-          img.src = imgUrl;
-          img.alt = "TikTok Photo " + (index + 1);
-
-          const toggleItem = (e) => {
-            if (e && e.target !== checkbox) {
-              checkbox.checked = !checkbox.checked;
-            }
-            if (checkbox.checked) {
-              selectedPhotoIndexes.add(index);
-              item.classList.add("selected");
-            } else {
-              selectedPhotoIndexes.delete(index);
-              item.classList.remove("selected");
-            }
-            updateSelectionUI();
-          };
-
-          checkbox.addEventListener("change", toggleItem);
-          imgWrap.addEventListener("click", toggleItem);
-
-          const dlBtn = document.createElement("button");
-          dlBtn.type = "button";
-          dlBtn.className = "photo-dl-btn";
-          dlBtn.textContent = "Download Photo " + (index + 1);
-          dlBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            triggerDownload(imgUrl, "tiktok-photo-" + (index + 1) + ".jpg", dlBtn);
-          });
-
-          imgWrap.appendChild(checkbox);
-          imgWrap.appendChild(img);
-          item.appendChild(imgWrap);
-          item.appendChild(dlBtn);
-          photoGallery.appendChild(item);
-        });
-
-        updateSelectionUI();
-
-        addActionButton(
-          "Download Selected Photos (" + selectedPhotoIndexes.size + ")",
-          "btn-light",
-          async (btn) => {
-            const chosen = Array.from(selectedPhotoIndexes).sort((a, b) => a - b);
-            if (chosen.length === 0) {
-              statusMsg.classList.remove("hidden");
-              statusMsg.textContent = "Please select at least one photo to download.";
-              return;
-            }
-            btn.disabled = true;
-            await downloadListSequentially(chosen, "tiktok-selected-photo");
-            btn.disabled = false;
-          },
-          "downloadSelectedBtn"
-        );
-
-        addActionButton(
-          "Download All Photos (" + data.images.length + ")",
-          "btn-dark",
-          async (btn) => {
-            btn.disabled = true;
-            const allIndexes = data.images.map((_, i) => i);
-            await downloadListSequentially(allIndexes, "tiktok-photo");
-            btn.disabled = false;
-          }
-        );
-      } else if (data.cover) {
-        previewCover.src = data.cover;
-        previewCover.classList.remove("hidden");
-      }
-
-      if (data.downloads && data.downloads.hdVideo) {
-        addActionButton("Download 1080p Full HD (No Watermark)", "btn-light", (btn) => {
-          triggerDownload(data.downloads.hdVideo, "tiktok-1080p-no-watermark.mp4", btn);
-        });
-      }
-
-      if (data.downloads && data.downloads.sdVideo) {
-        addActionButton("Download 720p HD (No Watermark)", "btn-dark", (btn) => {
-          triggerDownload(data.downloads.sdVideo, "tiktok-720p-no-watermark.mp4", btn);
-        });
-      }
-
-      if (data.downloads && data.downloads.watermarkVideo) {
-        addActionButton("Download Watermark Video", "btn-dark", (btn) => {
-          triggerDownload(data.downloads.watermarkVideo, "tiktok-watermark.mp4", btn);
-        });
-      }
-
-      if (data.downloads && data.downloads.audio) {
-        addActionButton("Download Audio (MP3)", "btn-dark", (btn) => {
-          triggerDownload(data.downloads.audio, "tiktok-audio.mp3", btn);
-        });
-      }
-    }
-
-    function mapTikWMData(d) {
-      const images = Array.isArray(d.images) ? d.images.filter(Boolean) : [];
-      const isPhotoPost = images.length > 0;
-      return {
-        success: true,
-        type: isPhotoPost ? "photo" : "video",
-        title: d.title || "TikTok Media",
-        cover: d.cover || (isPhotoPost ? images[0] : ""),
-        images,
-        downloads: {
-          hdVideo: d.hdplay || d.play || null,
-          sdVideo: d.play || null,
-          watermarkVideo: d.wmplay || null,
-          audio: d.music || null
+        if (!url) {
+          statusMsg.textContent = "Please paste a TikTok link first.";
+          statusMsg.classList.remove("hidden");
+          return;
         }
-      };
-    }
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Searching...";
 
-      const url = urlInput.value.trim();
-      if (!url) return;
+        resultArea.classList.add("hidden");
+        selectionToolbar.classList.add("hidden");
+        captionBox.classList.add("hidden");
+        photoGallery.innerHTML = "";
+        actionButtons.innerHTML = "";
+        photoGallery.classList.add("hidden");
+        previewCover.classList.add("hidden");
+        statusMsg.classList.add("hidden");
 
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Searching...";
+        startProgressSimulation();
 
-      resultArea.classList.add("hidden");
-      selectionToolbar.classList.add("hidden");
-      captionBox.classList.add("hidden");
-      photoGallery.innerHTML = "";
-      actionButtons.innerHTML = "";
-      photoGallery.classList.add("hidden");
-      previewCover.classList.add("hidden");
-      statusMsg.classList.add("hidden");
-
-      startProgressSimulation();
-
-      try {
-        const res = await fetch("/api/fetch", {
+        fetch("/api/fetch", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url })
-        });
+          body: JSON.stringify({ url: url })
+        })
+          .then(function (res) {
+            return res.text().then(function (rawText) {
+              var parsed = null;
+              try {
+                parsed = JSON.parse(rawText);
+              } catch (_) {
+                parsed = null;
+              }
+              return { ok: res.ok, data: parsed };
+            });
+          })
+          .then(function (payload) {
+            if (payload.ok && payload.data && payload.data.success) {
+              stopProgressSimulation(true);
+              renderResult(payload.data);
+              return null;
+            }
 
-        const rawText = await res.text();
-        let data = null;
-        try {
-          data = JSON.parse(rawText);
-        } catch (_) {
-          data = null;
-        }
-
-        if (res.ok && data && data.success) {
-          stopProgressSimulation(true);
-          renderResult(data);
-          return;
-        }
-
-        const directRes = await fetch(
-          "https://www.tikwm.com/api/?url=" + encodeURIComponent(url) + "&hd=1"
-        );
-        const directJson = await directRes.json();
-        if (directJson && directJson.code === 0 && directJson.data) {
-          stopProgressSimulation(true);
-          renderResult(mapTikWMData(directJson.data));
-          return;
-        }
-
-        throw new Error((data && data.error) || "Unable to fetch media from this link.");
-      } catch (err) {
-        stopProgressSimulation(false);
-        statusMsg.textContent = err.message || "Something went wrong.";
-        statusMsg.classList.remove("hidden");
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Download Now";
+            return fetch("https://www.tikwm.com/api/?url=" + encodeURIComponent(url) + "&hd=1")
+              .then(function (r) { return r.json(); })
+              .then(function (directJson) {
+                if (directJson && directJson.code === 0 && directJson.data) {
+                  stopProgressSimulation(true);
+                  renderResult(mapTikWMData(directJson.data));
+                  return null;
+                }
+                throw new Error(
+                  (payload.data && payload.data.error) ||
+                    "Unable to fetch media from this link."
+                );
+              });
+          })
+          .catch(function (err) {
+            stopProgressSimulation(false);
+            statusMsg.textContent = (err && err.message) || "Something went wrong.";
+            statusMsg.classList.remove("hidden");
+          })
+          .finally(function () {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Download Now";
+          });
       }
-    });
 
-    updateClearBtnVisibility();
+      submitBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleFetchStart();
+      });
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleFetchStart();
+        return false;
+      });
+
+      urlInput.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          handleFetchStart();
+        }
+      });
+
+      updateClearBtnVisibility();
+    })();
   </script>
 </body>
 </html>`;
@@ -1124,7 +1173,10 @@ export default {
 
     if (url.pathname === "/sw.js") {
       return new Response(SW_JS, {
-        headers: { "Content-Type": "application/javascript; charset=utf-8" }
+        headers: {
+          "Content-Type": "application/javascript; charset=utf-8",
+          "Cache-Control": "no-store"
+        }
       });
     }
 
@@ -1193,7 +1245,10 @@ export default {
     }
 
     return new Response(HTML_PAGE, {
-      headers: { "Content-Type": "text/html; charset=utf-8" }
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store"
+      }
     });
   }
 };
