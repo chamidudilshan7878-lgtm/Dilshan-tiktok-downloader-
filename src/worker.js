@@ -41,7 +41,7 @@ const MANIFEST_JSON = JSON.stringify({
 });
 
 const SW_JS = `
-const CACHE_NAME = "tiktok-dl-pwa-v6";
+const CACHE_NAME = "tiktok-dl-pwa-v7";
 self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
@@ -175,9 +175,16 @@ const HTML_PAGE = `<!DOCTYPE html>
       gap: 12px;
     }
 
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+    }
+
     #tiktokUrl {
       width: 100%;
-      padding: 13px 14px;
+      padding: 13px 40px 13px 14px;
       border-radius: 10px;
       border: 1px solid #2b2b2b;
       background: #040404;
@@ -187,6 +194,29 @@ const HTML_PAGE = `<!DOCTYPE html>
     }
 
     #tiktokUrl:focus {
+      border-color: #737373;
+    }
+
+    .clear-input-btn {
+      position: absolute;
+      right: 10px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1px solid #383838;
+      background: #161616;
+      color: #d4d4d4;
+      font-size: 14px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .clear-input-btn:hover {
+      background: #282828;
+      color: #ffffff;
       border-color: #737373;
     }
 
@@ -244,7 +274,7 @@ const HTML_PAGE = `<!DOCTYPE html>
       height: 100%;
       background: linear-gradient(90deg, #00f2ea 0%, #e5e5e5 55%, #ff2a5f 100%);
       border-radius: 999px;
-      transition: width 0.28s ease;
+      transition: width 0.25s ease;
     }
 
     .status-msg {
@@ -436,6 +466,11 @@ const HTML_PAGE = `<!DOCTYPE html>
       gap: 8px;
     }
 
+    .dl-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
     .btn-light {
       background: #e5e5e5;
       color: #0a0a0a;
@@ -492,13 +527,22 @@ const HTML_PAGE = `<!DOCTYPE html>
       </p>
 
       <form id="dlForm" class="form-box">
-        <input
-          id="tiktokUrl"
-          type="text"
-          placeholder="Paste TikTok Link Here..."
-          autocomplete="off"
-          required
-        />
+        <div class="input-wrap">
+          <input
+            id="tiktokUrl"
+            type="text"
+            placeholder="Paste TikTok Link Here..."
+            autocomplete="off"
+            required
+          />
+          <button
+            id="clearUrlBtn"
+            class="clear-input-btn hidden"
+            type="button"
+            aria-label="Clear link"
+            title="Clear link"
+          >&times;</button>
+        </div>
         <button id="submitBtn" class="primary-btn" type="submit">Download Now</button>
       </form>
 
@@ -534,13 +578,14 @@ const HTML_PAGE = `<!DOCTYPE html>
         <div id="actionButtons" class="action-buttons"></div>
       </div>
 
-      <footer class="footer">© Powered by Dilshan</footer>
+      <footer class="footer">© Powered by Divya</footer>
     </div>
   </main>
 
   <script>
     const form = document.getElementById("dlForm");
     const urlInput = document.getElementById("tiktokUrl");
+    const clearUrlBtn = document.getElementById("clearUrlBtn");
     const submitBtn = document.getElementById("submitBtn");
 
     const progressBox = document.getElementById("progressBox");
@@ -572,6 +617,22 @@ const HTML_PAGE = `<!DOCTYPE html>
         navigator.serviceWorker.register("/sw.js").catch(() => {});
       });
     }
+
+    function updateClearBtnVisibility() {
+      if (urlInput.value.trim().length > 0) {
+        clearUrlBtn.classList.remove("hidden");
+      } else {
+        clearUrlBtn.classList.add("hidden");
+      }
+    }
+
+    urlInput.addEventListener("input", updateClearBtnVisibility);
+
+    clearUrlBtn.addEventListener("click", () => {
+      urlInput.value = "";
+      updateClearBtnVisibility();
+      urlInput.focus();
+    });
 
     function setProgress(percent, label) {
       const safePercent = Math.max(0, Math.min(100, Math.round(percent)));
@@ -626,18 +687,65 @@ const HTML_PAGE = `<!DOCTYPE html>
       }
     }
 
-    function triggerDownload(fileUrl, filename) {
-      const dlUrl =
-        "/api/download?fileUrl=" +
-        encodeURIComponent(fileUrl) +
-        "&filename=" +
-        encodeURIComponent(filename);
-      const a = document.createElement("a");
-      a.href = dlUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+    async function triggerDownload(fileUrl, filename, btnEl = null) {
+      if (!fileUrl) return;
+      const originalText = btnEl ? btnEl.textContent : "";
+
+      try {
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.textContent = "Downloading " + filename + "...";
+        }
+        setProgress(35, "Downloading " + filename + "...");
+
+        const dlUrl =
+          "/api/download?fileUrl=" +
+          encodeURIComponent(fileUrl) +
+          "&filename=" +
+          encodeURIComponent(filename);
+
+        const res = await fetch(dlUrl);
+        if (!res.ok) {
+          throw new Error("Server download failed");
+        }
+
+        setProgress(75, "Saving file to device...");
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+        stopProgressSimulation(true);
+
+        statusMsg.classList.remove("hidden");
+        statusMsg.textContent = "Downloaded: " + filename;
+      } catch (_) {
+        // Fallback direct anchor if blob fetch is blocked
+        stopProgressSimulation(false);
+        const dlUrl =
+          "/api/download?fileUrl=" +
+          encodeURIComponent(fileUrl) +
+          "&filename=" +
+          encodeURIComponent(filename);
+        const a = document.createElement("a");
+        a.href = dlUrl;
+        a.download = filename;
+        a.target = "_blank";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = originalText;
+        }
+      }
     }
 
     function addActionButton(label, styleClass, onClick, id = "") {
@@ -646,7 +754,7 @@ const HTML_PAGE = `<!DOCTYPE html>
       btn.type = "button";
       btn.className = "dl-btn " + styleClass;
       btn.textContent = label;
-      btn.addEventListener("click", onClick);
+      btn.addEventListener("click", () => onClick(btn));
       actionButtons.appendChild(btn);
       return btn;
     }
@@ -711,14 +819,14 @@ const HTML_PAGE = `<!DOCTYPE html>
       }
     }
 
-    function downloadListSequentially(indexes, prefix = "tiktok-photo") {
-      indexes.forEach((idx, order) => {
+    async function downloadListSequentially(indexes, prefix = "tiktok-photo") {
+      for (let order = 0; order < indexes.length; order++) {
+        const idx = indexes[order];
         const imgUrl = currentPhotoUrls[idx];
-        if (!imgUrl) return;
-        setTimeout(() => {
-          triggerDownload(imgUrl, prefix + "-" + (idx + 1) + ".jpg");
-        }, order * 450);
-      });
+        if (!imgUrl) continue;
+        await triggerDownload(imgUrl, prefix + "-" + (idx + 1) + ".jpg");
+        await new Promise((r) => setTimeout(r, 350));
+      }
     }
 
     function renderResult(data) {
@@ -731,7 +839,6 @@ const HTML_PAGE = `<!DOCTYPE html>
 
       if (data.type === "photo" && Array.isArray(data.images) && data.images.length > 0) {
         currentPhotoUrls = data.images;
-        // Select all by default so user can either download all or uncheck/pick specific ones
         selectedPhotoIndexes = new Set(currentPhotoUrls.map((_, i) => i));
 
         selectionToolbar.classList.remove("hidden");
@@ -777,7 +884,7 @@ const HTML_PAGE = `<!DOCTYPE html>
           dlBtn.textContent = "Download Photo " + (index + 1);
           dlBtn.addEventListener("click", (e) => {
             e.stopPropagation();
-            triggerDownload(imgUrl, "tiktok-photo-" + (index + 1) + ".jpg");
+            triggerDownload(imgUrl, "tiktok-photo-" + (index + 1) + ".jpg", dlBtn);
           });
 
           imgWrap.appendChild(checkbox);
@@ -792,14 +899,16 @@ const HTML_PAGE = `<!DOCTYPE html>
         addActionButton(
           "Download Selected Photos (" + selectedPhotoIndexes.size + ")",
           "btn-light",
-          () => {
+          async (btn) => {
             const chosen = Array.from(selectedPhotoIndexes).sort((a, b) => a - b);
             if (chosen.length === 0) {
               statusMsg.classList.remove("hidden");
               statusMsg.textContent = "Please select at least one photo to download.";
               return;
             }
-            downloadListSequentially(chosen, "tiktok-selected-photo");
+            btn.disabled = true;
+            await downloadListSequentially(chosen, "tiktok-selected-photo");
+            btn.disabled = false;
           },
           "downloadSelectedBtn"
         );
@@ -807,9 +916,11 @@ const HTML_PAGE = `<!DOCTYPE html>
         addActionButton(
           "Download All Photos (" + data.images.length + ")",
           "btn-dark",
-          () => {
+          async (btn) => {
+            btn.disabled = true;
             const allIndexes = data.images.map((_, i) => i);
-            downloadListSequentially(allIndexes, "tiktok-photo");
+            await downloadListSequentially(allIndexes, "tiktok-photo");
+            btn.disabled = false;
           }
         );
       } else if (data.cover) {
@@ -818,26 +929,26 @@ const HTML_PAGE = `<!DOCTYPE html>
       }
 
       if (data.downloads && data.downloads.hdVideo) {
-        addActionButton("Download 1080p Full HD (No Watermark)", "btn-light", () => {
-          triggerDownload(data.downloads.hdVideo, "tiktok-1080p-no-watermark.mp4");
+        addActionButton("Download 1080p Full HD (No Watermark)", "btn-light", (btn) => {
+          triggerDownload(data.downloads.hdVideo, "tiktok-1080p-no-watermark.mp4", btn);
         });
       }
 
       if (data.downloads && data.downloads.sdVideo) {
-        addActionButton("Download 720p HD (No Watermark)", "btn-dark", () => {
-          triggerDownload(data.downloads.sdVideo, "tiktok-720p-no-watermark.mp4");
+        addActionButton("Download 720p HD (No Watermark)", "btn-dark", (btn) => {
+          triggerDownload(data.downloads.sdVideo, "tiktok-720p-no-watermark.mp4", btn);
         });
       }
 
       if (data.downloads && data.downloads.watermarkVideo) {
-        addActionButton("Download Watermark Video", "btn-dark", () => {
-          triggerDownload(data.downloads.watermarkVideo, "tiktok-watermark.mp4");
+        addActionButton("Download Watermark Video", "btn-dark", (btn) => {
+          triggerDownload(data.downloads.watermarkVideo, "tiktok-watermark.mp4", btn);
         });
       }
 
       if (data.downloads && data.downloads.audio) {
-        addActionButton("Download Audio (MP3)", "btn-dark", () => {
-          triggerDownload(data.downloads.audio, "tiktok-audio.mp3");
+        addActionButton("Download Audio (MP3)", "btn-dark", (btn) => {
+          triggerDownload(data.downloads.audio, "tiktok-audio.mp3", btn);
         });
       }
     }
@@ -862,6 +973,8 @@ const HTML_PAGE = `<!DOCTYPE html>
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      e.stopPropagation();
+
       const url = urlInput.value.trim();
       if (!url) return;
 
@@ -920,6 +1033,8 @@ const HTML_PAGE = `<!DOCTYPE html>
         submitBtn.textContent = "Download Now";
       }
     });
+
+    updateClearBtnVisibility();
   </script>
 </body>
 </html>`;
